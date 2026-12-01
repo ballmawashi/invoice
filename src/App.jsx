@@ -807,6 +807,7 @@ function InvoiceForm({ settings, invoices, onSave, onAutoSave, editInvoice, onCa
   const [formError, setFormError] = useState("");
   const autoSaveTimer = useRef(null);
   const isFirstRender = useRef(true);
+  const errorRef = useRef(null);
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: typeof v === "string" ? sanitize(v, 300) : v }));
   const setItem = (idx, k, v) => { const items = [...form.items]; items[idx] = { ...items[idx], [k]: typeof v === "string" ? sanitize(v, 200) : v }; setForm(f => ({ ...f, items })); };
@@ -832,13 +833,20 @@ function InvoiceForm({ settings, invoices, onSave, onAutoSave, editInvoice, onCa
     return () => { if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current); };
   }, [form]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // エラー文は編集画面にしか無いので、プレビューから保存して止まった時も編集画面に戻して見える位置まで動かす
+  useEffect(() => {
+    if (formError && !preview) errorRef.current?.scrollIntoView({ block: "center" });
+  }, [formError, preview]);
+
+  const failSave = (msg) => { setFormError(msg); setPreview(false); };
+
   const handleSave = (status) => {
     // Clear auto-save timer to prevent race condition
     if (autoSaveTimer.current) { clearTimeout(autoSaveTimer.current); autoSaveTimer.current = null; }
     setFormError("");
-    if (!sanitize(form.clientName, 200)) { setFormError("宛先を入力してください"); return; }
-    if (!sanitize(form.subject, 200)) { setFormError("件名を入力してください"); return; }
-    if (form.issueDate && !isValidDate(form.issueDate)) { setFormError("発行日の形式が正しくありません"); return; }
+    if (!sanitize(form.clientName, 200)) { failSave("宛先を入力してください"); return; }
+    if (!sanitize(form.subject, 200)) { failSave("件名を入力してください"); return; }
+    if (form.issueDate && !isValidDate(form.issueDate)) { failSave("発行日の形式が正しくありません"); return; }
     onSave({ ...form, status });
   };
 
@@ -953,7 +961,7 @@ function InvoiceForm({ settings, invoices, onSave, onAutoSave, editInvoice, onCa
         <textarea style={{ ...S.input, height: 80, resize: "vertical" }} value={form.note} onChange={e => set("note", e.target.value)} placeholder="お振込手数料はご負担願います。" />
       </div>
 
-      {formError && <div style={{ color:"#DC2626", fontSize:13, marginBottom:10, padding:"8px 12px", background:"#FEE2E2", borderRadius:8 }}>{formError}</div>}
+      {formError && <div ref={errorRef} style={{ color:"#DC2626", fontSize:13, marginBottom:10, padding:"8px 12px", background:"#FEE2E2", borderRadius:8 }}>{formError}</div>}
 
       <div style={{ display: "flex", gap: 12, marginTop: 8 }}>
         <Btn variant="secondary" onClick={() => handleSave("draft")} style={{ flex: 1 }}>下書き保存</Btn>
